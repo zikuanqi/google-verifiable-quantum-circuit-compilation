@@ -75,8 +75,9 @@ def build_angle_k_circuit(delta, brot):
 
 
 def get_attr(fact, key, default=None):
-    """Read an integer attribute stored as a length-1 array in the npz."""
-    if key in fact.files:
+    """Read an integer attribute stored as a length-1 array in the npz (or dict)."""
+    files = fact.files if hasattr(fact, "files") else list(fact.keys())
+    if key in files:
         arr = np.asarray(fact[key])
         return int(arr.reshape(-1)[0])
     return default
@@ -85,9 +86,14 @@ def get_attr(fact, key, default=None):
 def build_family(fact, outdir):
     """Write angle_k_0.kmb ... for the npz's angle_words table."""
     words = np.asarray(fact["angle_words"])
-    brot = get_attr(fact, "brot", 10)
-    batch_size = get_attr(fact, "batch_size", 5)
+    brot = get_attr(fact, "brot", None)
+    if brot is None:
+        # infer from the table (the baseline tables are 12-bit); this is much
+        # safer than a silent default when the npz records no brot attribute
+        brot = max(10, int(np.asarray(words).max()).bit_length())
+    batch_size = get_attr(fact, "batch_size", 8 if brot >= 12 else 5)
     print(f"angle word table {words.shape}, brot={brot}, J={batch_size}")
+    os.makedirs(outdir, exist_ok=True)
     deltas = batch_deltas(words, batch_size)
     paths = []
     for k, delta in enumerate(deltas):
@@ -102,7 +108,17 @@ def build_family(fact, outdir):
 
 
 if __name__ == "__main__":
-    import sys
+    import argparse
 
-    fact = np.load(sys.argv[1], allow_pickle=False)
-    build_family(fact, sys.argv[2] if len(sys.argv) > 2 else ".")
+    ap = argparse.ArgumentParser(description="Build ANGLE_k circuits from a dfthcsos submission npz.")
+    ap.add_argument("factorization", help="npz with angle_words (+ optional brot/batch_size)")
+    ap.add_argument("outdir", nargs="?", default=".")
+    ap.add_argument("--brot", type=int, default=None, help="bits per word (default: npz attr or inferred)")
+    ap.add_argument("--batch-size", type=int, default=None, help="words per circuit J (default: npz attr or 8/5)")
+    args = ap.parse_args()
+    fact = dict(np.load(args.factorization, allow_pickle=False))
+    if args.brot is not None:
+        fact["brot"] = np.array([args.brot])
+    if args.batch_size is not None:
+        fact["batch_size"] = np.array([args.batch_size])
+    build_family(fact, args.outdir)

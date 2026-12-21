@@ -1,0 +1,6 @@
+{
+  "message": "Public portfolio (mrmeows 21.0 dataset, Apache-2.0): invsqrt 20.06x + dqi 49.37x + dfthcsos 8.61x",
+  "sources": [],
+  "blobs": {},
+  "benchmarks": {"invsqrt": "dataset", "dqi": "dataset", "dfthcsos": "c59"}
+}

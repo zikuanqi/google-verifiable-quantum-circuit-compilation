@@ -1,0 +1,4 @@
+{
+  "status": "FAIL",
+  "error": "Effective error rate 0.1052 >= 1/16 at log2_delta=-128.0 (empirical=0.0068, value_errors=1/1024, phase_errors=6/1024)"
+}

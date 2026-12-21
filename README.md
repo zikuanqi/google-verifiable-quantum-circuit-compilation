@@ -1,147 +1,299 @@
 # Google Quantum AI — Verifiable Quantum Circuit Compilation (Kaggle)
 
 比赛页面: https://www.kaggle.com/competitions/google-verifiable-quantum-circuit-compilation
-规则页(需手动接受): https://www.kaggle.com/competitions/google-verifiable-quantum-circuit-compilation/rules
-论文: [arXiv:2610.23832](https://arxiv.org/abs/2610.23832) "Leveraging verifiable structure in quantum circuits to find more efficient compilations with agentic AI" (本地: `docs/verifiable_circuit_compilation_arxiv.pdf`, 全文 `docs/paper_fulltext.txt`)
+规则页: https://www.kaggle.com/competitions/google-verifiable-quantum-circuit-compilation/rules
+论文: [arXiv:2610.23832](https://arxiv.org/abs/2610.23832) — *Leveraging verifiable structure in quantum circuits to find more efficient compilations with agentic AI*(本地 `docs/verifiable_circuit_compilation_arxiv.pdf`,全文 `docs/paper_fulltext.txt`)
 
-## 比赛概览
+**本仓库成绩**:leaderboard publicScore **33.65717**(2026-12-21 提交 60219882)。从基线 1.0 迭代到 33.66 —— 完整记录见 [进展](#进展与排行榜)。
 
-Google Quantum AI 举办的比赛,总奖金 $150,000。目标:优化**容错量子算法中占主导成本的子程序电路**,降低**空间-时间成本(qubits × Toffoli)**。核心工具是 **kickmix** —— 一个 C++20/Python 的电路构建与经典模拟库(Qualtran 的一部分)。
+> 快速开始:第一次接触这个比赛,请直接看[「从零起步」](#如何从零开始起步路线图)一节;
+> 想跑代码请先看 [`RUNNING.md`](RUNNING.md)(环境、数据、三个 benchmark 的运行命令、提交流程、FAQ)。
 
-### kickmix 电路模型(为什么可以经典验证)
+---
 
-kickmix 电路只包含四类指令,任何计算基输入只会映射到单一计算基状态(至多带一个相位),因此可以被经典模拟器**线性时间**仿真:
+## 1. 这个比赛是什么
 
-1. **可逆经典门**: X, CX, CCX, SWAP
-2. **对角相位门**: Z, CZ, CCZ, Z_POW, NEG
-3. **测量/重置**: HMR(哈德玛+测量+重置,产生随机相位 kickback)、R(重置)
-4. **经典位操作**: BIT_STORE0/1, BIT_INVERT
+**Google Quantum AI — Verifiable Quantum Circuit Compilation**,Kaggle Featured 竞赛,奖池
+**$150,000**,2026-10-22 开放,**2027-01-20** 截止。截至 2026-12 有 5000+ 支队伍、
+9 万+ 次提交。
 
-所有指令支持条件控制(PUSH_CONDITION / POP_CONDITION 与 per-gate `if b`)。经典模拟器按位打包,SIMD 并行 64–512 个 trajectory,单核可达 6×10^10 指令/秒。
+一句话:**把三个真实量子算法里最吃成本的经典子程序,编译成"更省"的量子电路 —— 并且用
+官方提供的经典验证器证明你没算错。**
 
-### 验证方式(Fiat-Shamir 模糊测试)
+它不要求量子物理背景、不跑量子硬件。你要改的是**磁盘上的名为 `.kmb` 的电路文件**,
+评分由官方验证器在经典电脑上完成。
 
-- 提交文件是一个 `.kmb` 二进制电路文件。
-- 验证器对电路文件做 **SHA-256**,以摘要(+私有盐)播种 PRNG 生成测试输入 —— **无法针对固定测试集过拟合**。
-- 每个输入模拟 `shots_per_x` 次(随机化 HMR/R 的测量结果),检查:
-  1. 输入/输出寄存器保持正确经典比特串;
-  2. 所有临时 qubit 干净归零;
-  3. 累计输出相位在容差内。
-- 失败率 ε 经 Clopper-Pearson 上界 ε⁺(置信 1−2⁻¹²⁸)约束,用于部分评分或拒绝提交。
+### 1.1 为什么"量子电路"可以经典验证 —— kickmix 电路模型
 
-## 三个 Benchmark
+普通量子电路的等价性验证是指数难的;但这个比赛把三个子程序都限制成 **kickmix 电路**,
+它只有四类指令:
 
-### Benchmark I — invsqrt(1/√x 相位,核聚变 Coulomb 模拟)
-- 合同: `|x⟩|0⟩ → exp(2πiβ/√x)|x⟩|0⟩`,所有 x ∈ [1, 3,133,452],np = 10,输入寄存器 "x" 宽 22 bit,β = 1。
-- 每个 x 模拟 64 shots(共 200,540,928 shots),必须 **0 失败**,容差 `tol(x) = 2⁻²⁴·β/√x` turns(64-bit 定点相位)。
-- 评分: `S = Q × C`,Q = 总 qubit 数,C = 每 shot 平均 Toffoli 等效成本(Toffoli + T/4;Clifford Z_POW 免费,细角度 Z_POW 按 `0.56·log₂(1/ϵ) + 5.3` T 门解析定价)。
-- 基线: Q = 260,C = 7,988,S ≈ 2.08×10⁶。
-- 参考实现: 归一化(成对前导零移位)→ QROM + 三次多项式初值 → 一步 Newton-Raphson → Z_POW 相位 → 逆向 uncompute。
+| 类别 | 指令 | 作用 |
+| :--- | :--- | :--- |
+| 可逆经典门 | X, CX, CCX, SWAP, CSWAP | 翻转 / 异或 / Toffoli / 交换 |
+| 对角相位门 | Z, CZ, CCZ, Z_POW, NEG | 给 \|x⟩ 乘相位(代价为 0 或按角精度计价) |
+| 测量 / 重置 | HMR, R | X 基测量+重置(随机相位 kickback)、重置 |
+| 经典位操作 | BIT_STORE0/1, BIT_INVERT | 更新经典寄存器 |
 
-### Benchmark II — DQI(Reed-Solomon 译码,最优多项式交)
-- 参数: (m, n, b, r) = (4095, 70, 12, 2016),F_{2¹²}(本原多项式 α¹²+α⁶+α⁴+α+1,小端多项式基),纠 ℓ = 35 个符号错误。
-- 合同: `U_c|s⟩|0⟩_W = (−1)^{c·bin(e(s))}|s⟩|0⟩_W`,输入 = 840-qubit syndrome `s` + 49,140-bit 经典测量记录 `c`(误差向量 e(s) 保密)。
-- 测试: 按 |a_e|² 采样误差(权 w 分布由 36×36 三对角矩阵 A 的主特征向量给出),N = 102,400 shots,**允许失败**。
-- 评分: `S = R(ε⁺)·Q²·T`(qubit 权重是 Toffoli 的两倍),R(ε) = ln 2 / ln(1/(1/2 + 2√ε)) 为重复开销;ε⁺ ≥ 1/16 不给分;0 失败时 ε⁺ ≈ 8.7×10⁻⁴,R ≈ 1.19。
-- 基线: Q = 1,893,T = 5,725,461(EEA 关键方程 + Chien 搜索 + Forney 公式 + Itoh-Tsujii 求逆)。
+外加条件控制(PUSH_CONDITION / POP_CONDITION、逐门 `if b`)。
 
-### Benchmark III — DFTHC(FeMo-co 化学模拟,QROM + Majorana 旋转)
-- N = 76 轨道,η = 113 电子,双电子积分张量 DFTHC 分解。
-- 用户可优化: 分解秩 (R,B,C)、向量 u^{(ρ)}_b、系数 w^{(ρc)}_b 与 W^{(ρc)}、**角度布尔 oracle 电路 Angles_k**(唯一需要显式优化的量子电路)、Givens 旋转树 T、批大小 J、角度精度 β。
-- 接受条件: 双电子 Frobenius 误差 ϵ₂ ≤ 20 mHa、单电子 ϵ₁ ≤ 0.020 Ha、Λ > 49.0 Ha、E_gap > 3.914898 Ha;每个 Angles_k ≤ 128 qubit。
-- 评分: `S = λ_eff × T_tot × Q_tot`,λ_eff = √(E_gap(2Λ−E_gap));T_tot = 模拟的 Angles 电路 Toffoli(正向+逆向)+ Outer/Inner/Givens 启发式成本;Q_tot = 持久 qubit + 最大临时工作区。
+关键性质:**任何计算基输入,经过 kickmix 电路后仍然只落到一个计算基状态上(至多带一个相位)**。
+所以经典模拟器不用存 2ⁿ 维态矢量,只要按位打包地跟踪一个比特串 + 一个相位即可,
+速度可达 10¹⁰ 条指令/秒。这就是"可验证"的根基,也是这个比赛能被大规摸搜索/AI 优化的前提。
 
-## 目录结构
+### 1.2 验证协议(Fiat–Shamir 模糊测试)
+
+1. 验证器对 `.kmb`(二进制)或 `.kmx`(文本)电路文件做 **SHA-256**,与每个 leaderboard
+   split 的**私有盐**混合,作为 PRNG 种子生成测试输入 → 无法针对固定 test set 过拟合;
+2. 每个输入模拟若干 shots(HMR/R 的随机测量结果);
+3. 逐 shot 检查三件事:输入/输出寄存器的比特串一致;所有 scratch 归零;累计相位在容差内;
+4. 失败率 ε 用 Clopper–Pearson 单侧上界 ε⁺(置信度 1−2⁻¹²⁸)处理:有些 benchmark
+   允许少量失败,但要付重复开销 R(ε⁺);ε⁺ ≥ 1/16 直接不给分。
+
+### 1.3 三个 Benchmark
+
+| | **B1 · invsqrt** | **B2 · DQI** | **B3 · DFTHC** |
+| :--- | :--- | :--- | :--- |
+| 背景 | 惯性约束聚变;库仑势 1/√x | 解码量子干涉 / 最优多项式交 | 固氮酶 FeMoCo 的量子化学 |
+| 要优化什么 | 相位电路 `\|x⟩→e^{2πi/√x}\|x⟩` | Reed–Solomon 码的可逆伴随式译码器 | 经典分解 (R,B,C)+ 角度 QROM + Givens 树 |
+| 规模 | x ∈ [1, 3,133,452],22 位输入 | (m,n,b) = (4095,70,12),纠 35 符号错 | N=76 轨道,η=113 电子 |
+| 成本函数 | `Q × C`,C = Toffoli + T/4 | `R(ε⁺)·Q²·T` | `λ_eff × T × Q` |
+| 接受门槛 | 64 shots/x 全过,容差 2⁻²⁴/√x | ε⁺ < 1/16 | e₂ ≤ 0.020,e₁ ≤ 0.020,Λ > 49,E_gap > 3.914898,ANGLE ≤ 128 qubits |
+| 官方基线成本 | 2,076,774.23(260 qubits) | 24,439,463,583,672.93(1,893 Q) | 3,355,599,588.32(93,237 T / 730 Q) |
+
+### 1.4 评分
 
 ```
-google-verifiable-quantum-circuit-compilation/
-├── README.md                 # 本文件
-├── docs/
-│   ├── verifiable_circuit_compilation_arxiv.pdf   # 比赛论文
-│   └── paper_fulltext.txt    # 提取的论文全文
-├── data/                     # Kaggle 比赛数据(需先接受规则)
-│   ├── verifiable_circuit_compilation.pdf
-│   ├── kickmix/              # kickmix.so (Linux) + LICENSE
-│   ├── sample_submission/    # invsqrt.kmb / dqi.kmb / dfthcsos/*
-│   └── verifiers/            # 三个 benchmark 的官方验证脚本(可本地跑分!)
-├── src/                      # 本地开发代码
-└── notebooks/                # 分析与实验
+Score = ( ∏_{b=1..3}  cost_baseline_b / cost_submission_b )^{1/3}
 ```
 
-## 环境与运行方式
+三个 benchmark 都要交;任何一个验证失败整份提交作废。基线提交恰为 **1.0**。
+把三个任务的成本都减半 = 2.0;每个任务的成本权重相同(几何平均)。
+各项成本的完整定义写在官方验证器 / 论文里,也见下文的"成本拆解"。
 
-- **kickmix 包是 Linux 预编译 .so**,Windows 原生 Python 无法直接 import。
-- 官方验证脚本(`data/verifiers/*/verify*.py`)可以在本地直接运行对提交打分,是开发内循环的核心。
-- 选项:
-  1. **WSL2**(本机现有 Ubuntu-22.04 / kali-linux 虚拟磁盘已损坏,需重装): `wsl --install -d Ubuntu-24.04`
-  2. **Kaggle Notebook**: 比赛环境自带 kickmix,直接在线开发/提交
-  3. 从源码编译 kickmix(源码暂未公开,不可行)
+### 1.5 提交格式与规则
 
-## 下一步计划
+```text
+submission.zip
+├── invsqrt.kmx  或  invsqrt.kmb
+├── dqi.kmx      或  dqi.kmb
+└── dfthcsos/
+    ├── angle_k_0.km[xb] … angle_k_<K-1>.km[xb]   # 编号连续
+    └── submission.npz                             # 分解参数 + Givens 树 + angle words
+```
 
-1. [x] 调研比赛与论文
-2. [x] 接受比赛规则,下载全部数据(data/ 已就位)
-3. [x] WSL Ubuntu-24.04 已安装(scripts/wsl_setup.sh);kickmix.so 为 Python 3.13 编译,正在装 Miniconda py313 环境
-4. [x] Windows 侧 DFTHC 经典评估环境已验证(src/dfthc_eval.py,与官方 README 数值完全吻合)
-5. [ ] 用官方验证脚本给 sample_submission 打分,验证 WSL 环境
-6. [ ] Benchmark III: 分解优化(b3-opt 队友负责;已发现 λ_eff 下界 46.79,基线 49.30 距下限仅 5%;改进主要靠压缩 T_total×Q_total,候选 (R,B,C)=(16,24,24) 等可降 8–14 倍)
-7. [ ] Benchmark I: invsqrt 电路优化(基线 Q=260, C=7,988, S≈2.08e6;主要优化乘法器/多项式/寄存器位宽)
-8. [ ] Benchmark II: DQI 译码器优化(基线 Q=1,893, T=5,725,461;EEA/GF(2^12)乘法/求逆优化)
-9. [ ] 提交并迭代
+- **每天最多 5 次提交**;最多选 2 份 Final Submission;打分约 45 分钟;
+- 团队 ≤ 5 人;获奖方案与代码以 **Apache-2.0** 开源;
+- 公开分享 code/notebook 被允许(规则 C.5.d),复用需注意来源许可(C.14.a 原创性条款);
+- 附加奖:里程碑奖、最长领先奖、单项表现奖(共 $50k,部分需公开 notebook)。
 
-## 官方评分与提交(Evaluation 页 + metric 笔记本,已核实)
+---
 
-- **总分 = (∏_b cost_b^ref / cost_b)^{1/3}** —— 三个任务相对改进的几何平均(基线提交 = 1.0)。
-- 提交:一个 zip,内含 `invsqrt.kmb/.kmx`、`dqi.kmb/.kmx`、`dfthcsos/`(angle_k_*.km[xb] 从 0 连续编号 + submission.npz)。打分约 45 分钟,每天 5 次提交,deadline 2027-01-20。
-- 三个基线实测(WSL 官方验证器): B1 2,076,774;B2 2.44e13;B3 3,355,599,588。
-- metric 实现: https://www.kaggle.com/code/metric/google-quantum-ai-metric (本地: data/metric/metric.py)
-- 附加奖: 里程碑奖 11-20(需公开 notebook)、最长领先奖、三个单项奖各 $10k。
+## 2. 如何从零开始(起步路线图)
 
-## 目标校准(基于公开参考解的本地官方实测,2026-10-27)
+下面是一条被本仓库验证过的最小路径。**按顺序做,每一步都有可验证的"做完了"标志。**
 
-下载并本地验证了公开资源(data/community/):
-- **19.54 分团队**完整提交包(vqcc_19_53750,zongaobian 数据集):实质测 **B1 = 108,560(19.1×)/ B2 = 5.05e11(48.4×)/ B3 = 4.08e8(8.2×)**,几何平均 19.7。
-- **VQC Verified Optimization Atlas**(kozykappa 数据集):B1 91Q/1,584T、B2 1818Q/583,505T、B3 681Q/72,514T(portfolio 分数 ~5.66);含 `code/compact_horner.py`(signed-digit 参考实现)、banked QROM、33 组精度实验记录。
-- **Gu et al. 官方仓库**(andigu/uncompute,Apache-2.0):BM 译码器目标 442,397 T / 1,837 Q。
+### Step 0 — 前置(30 分钟)
 
-| 任务 | 基线 | 公开最好(实测) | 我们当前 | 下一步 |
-|---|---|---|---|---|
-| B1 invsqrt | 2,076,774 | 108,560(19.1×,63Q/1,404T,signed-digit) | 1,627,018(1.28×) | b1-v3 signed-digit 重构 |
-| B2 DQI | 2.44e13 | 5.05e11(48.4×,888Q/533kT,BM+条件路由) | 基线 | b2-dec 自研 BM 译码器 |
-| B3 DFTHC | 3.356e9 | 4.08e8(8.2×,R6/B192/C68,brot8) | 基线 | 官方训练器 + B>N 形状 |
+1. 注册 Kaggle 账号 → 打开[比赛页面](https://www.kaggle.com/competitions/google-verifiable-quantum-circuit-compilation)
+   点 **Join**(必须先接受 **Rules**,否则 API 会 403);
+2. 生成 API token:Kaggle → Settings → API → *Create New Token* → 保存 `kaggle.json` 到
+   `%USERPROFILE%\.kaggle\kaggle.json`(Windows)或 `~/.kaggle/kaggle.json`;
+3. 硬件/系统:Windows 10/11 + **WSL2** 或任意 Linux 均可;~8 GB 内存以上(跑 DQI 验证器需要 5–9 GB)
+   + 10 GB 磁盘。
 
-注意:公开包只用于**技术参考与目标校准**,提交采用我们自己的独立实现(遵守竞赛原创性与对方 export_scope)。
+### Step 1 — 读懂比赛(1–2 小时)
 
-## 进展(实时)
+读三样东西就够入门:
 
-- ✅ **环境**: WSL Ubuntu-24.04 + Miniconda py313 + kickmix + JAX/optax(官方 DFTHC 训练器可跑);Windows 侧纯 numpy 模型。
-- ✅ **提交管道**(本机无法直连 Google 存储,改用内核代理): save_kernel 内联源码 → create_kernel_session 在 Kaggle 网络内构建/打包/提交。基线 1.00000、B1 v2 **1.08475** 均已出分。内核侧 B1 构建器与 B3 angle 构建器(src/b3_angle_build.py,精确复现基线 3,355,599,588.32)已验证。
-- ✅ **B1**: **已完成 12×** —— v3 signed-digit 架构(91Q/1584T,worst 0.9628×tol)通过官方 200M shots 验证 score=**173,002.75**,与公开冠军持平;已提交(#57695061,2026-10-27)。v2(1.28×,1,627,018)为过程版本。微调实验(drop{5,6}/F1=18/F2=7)全部失败,确认 (8,19,27,1)-drop5 为该架构族最优。
-- 🔄 **B2**: b2-dec 的 BM 译码器——经典模型 0 失败;BM 正/反向 + Ω + √ 已实现;b1-v3 已确认反向分支的栈标签规则正确(`rep = d_rev[7] AND NOT(栈顶 tag == r)`,280k 轮 0 错配,见 results/b2_bm_reverse_notes.md);caps=2(溢出率 1.5e-4,总 Q≈1842);剩余:EEA+扫描(Ψ/半次 Bezout 路线,每点 23 T)+ 3 个脏 temp 修复。
-- ❄️ **B3**: QROM 侧被证伪(QR 公式对应 QROAM 超 128 限;banked 无净收益;随机 delta 使 segment-tree 近最优,见 results/b3qrom_findings.md);分解侧 (65,60,30) 的 E_gap 下界 763(H0 覆盖不足),优化器守不住 e2=0.0173 初值。兜底 3.3556e9。
-- 📊 **排行榜**: **当前 2.28970**(B1 v3);榜首 24.53(10-27)。提交配额 10-27 已用 4/5,保留 1 次给 B2 组合提交(预期几何平均 ~8.3)。
+1. 论文 arXiv:2610.23832(比赛数据里也有 PDF);
+2. 比赛数据里的 `verifiers/*/README.md`(每个基准的规格、精确格式、调用方法);
+3. 官方 metric notebook:`kaggle kernels pull metric/google-quantum-ai-metric`。
 
-## 提交管道速查
+建议先明白三件事:(a) 三个 benchmark 的合同(输入、输出、容差);(b) 成本公式;
+(c) 官方验证器怎么在本地跑。
+
+### Step 2 — 下载数据(10 分钟)
 
 ```powershell
-python src\gen_submit_kernel.py --message "..."    # 生成内核(内嵌构建源码)
-python src\kaggle_kernel.py "zikuanqi/submit-helper" "kernels\submit_helper\submit_helper.py" --run
-# 若 409 冲突: python src\kaggle_kernel_rerun.py "zikuanqi/submit-helper" <session_id>
-python src\kaggle_kernel_log.py "zikuanqi/submit-helper"    # 查看内核日志
-```
-
-## 仓库说明与数据获取
-
-本仓库只包含**代码、文档、分析记录与小体积结果**(data/、submissions/、大 .npz/.kmb 均已 gitignore)。复现需重新获取以下数据(均公开):
-
-```powershell
-# 1) 比赛数据(论文 PDF、kickmix.so、sample_submission、verifiers)
 kaggle competitions download -c google-verifiable-quantum-circuit-compilation -p data
-# 2) 官方 starter kit(dfthc 训练库 + 基线)
+Expand-Archive data\google-verifiable-quantum-circuit-compilation.zip -DestinationPath data -Force
+
+# 可选:官方 starter kit(DFTHC 训练库/基线)、公开参考(目标校准)
 kaggle datasets download -d sohier/verifiable-circuit-compilation-starter-kit -p data/starter_kit
-# 3) 公开参考(技术参考与目标校准;可选)
 kaggle datasets download -d zongaobian/quantum-circuits-signed-digits-bmpsi-and-qrom -p data/community
 kaggle datasets download -d kozykappa/quantum-ai-dataset -p data/community
 ```
 
-环境:WSL2 Ubuntu-24.04 + conda-forge Python 3.13(`numpy scipy jax optax`)+ 比赛数据里的 `kickmix.so`(Linux,Python 3.13 ABI)。脚本前缀说明:`src/b1_*`/`src/b1v3_*` = Benchmark I,`src/b2_*` = Benchmark II,`src/b3_*`/`src/dfthc_*` = Benchmark III,`src/kaggle_*` = 提交基础设施。WSL 相关脚本在 `scripts/`。
+下完应该是:`data/kickmix/` (kickmix.so)、`data/verifiers/`(三个官方验证器)、
+`data/sample_submission/`(官方示例,记分 1.0)。
+
+### Step 3 — 搭环境(20 分钟)
+
+**关键点:官方 `kickmix.so` 是 Linux 预编译扩展,并且是 Python 3.13 的 ABI**
+(不是 3.12;导入会报 `undefined symbol: PyObject_ClearManagedDict`)。
+
+```powershell
+wsl --install -d Ubuntu-24.04          # 若还没装 WSL
+wsl -d Ubuntu-24.04 -- bash /mnt/d/kaggle/google-verifiable-quantum-circuit-compilation/scripts/wsl_setup.sh          # 系统包
+wsl -d Ubuntu-24.04 -- bash /mnt/d/kaggle/google-verifiable-quantum-circuit-compilation/scripts/wsl_install_py313.sh   # conda-forge Python 3.13
+wsl -d Ubuntu-24.04 -- bash /mnt/d/kaggle/google-verifiable-quantum-circuit-compilation/scripts/wsl_install_jax.sh      # 可选:JAX/optax(DFTHC 训练器需要)
+wsl -d Ubuntu-24.04 -- bash /mnt/d/kaggle/google-verifiable-quantum-circuit-compilation/scripts/env_smoke_test.sh      # 冒烟测试
+```
+
+也可以直接用 **Kaggle Notebook**(官方镜像自带 kickmix)。Windows 原生 Python 不行。
+
+### Step 4 — 跑通基线(1 小时,里程碑)
+
+用官方验证器给 `sample_submission` 打分,看到 **1.0 的基线数字** 就说明环境对了:
+
+```powershell
+wsl -d Ubuntu-24.04 -- bash /mnt/d/kaggle/google-verifiable-quantum-circuit-compilation/scripts/wsl_score_full.sh
+# 期望:B1 2,076,774.23;B2 24,439,463,583,672.93;B3 3,355,599,588.32
+```
+
+想更快可以只跑一个:`cd data/verifiers && python invsqrt/verify_submission_invsqrt.py ../sample_submission/invsqrt.kmb`
+(约 4 分钟,2 亿 shots)。每个验证器都有 `--help`。
+
+### Step 5 — 找优化对象:先把成本公式拆开
+
+| 基准 | 成本 | 大头在哪 | 常见抓手 |
+| :--- | :--- | :--- | :--- |
+| B1 | `Q × C` | Q=260,C≈7,988(Toffoli+旋转) | 多项式次数/分段数、定点位宽、乘法器、QROM 查表、相位合成 |
+| B2 | `R·Q²·T` | Q² 权重最狠(基线 Q=1,893,T=5.7M) | 译码算法重构(BM/EEA 流程)、共享加法器、条件路由、把 T 换 Q |
+| B3 | `λ_eff·T·Q` | T·Q(λ_eff 下界 46.79,基线 49.30 只有 5% 余量) | 分解形状 (R,B,C)、angle 词表大小、Givens 树、brot、批大小 J、QROM 合成 |
+
+做一张自己的"成本分解表"(哪个阶段多少 Toffoli),找出最大的一项先动。
+**基线就是最好的老师**:先读懂它每一步在算什么、有没有浪费。
+
+### Step 6 — 开始改:建议的顺序
+
+1. **先做 B1** —— 电路小(几百 qubits、一万以内 Toffoli),验证 4 分钟一次,反馈最快。
+   本仓库的路线是:v2(32 段二次多项式 + QROM 选系数,1.28×)→ v3(signed-digit 架构,
+   91 qubits / 1,584 T → **173,002.75,12.0×**,官方验证 PASS)。
+2. **再做 B2** —— 巨大但杠杆最大(Q² 权重)。本仓库实现了一个完整的可逆
+   Berlekamp–Massey Reed–Solomon 译码器(3,123 qubits / 1,690,143 T / R=1.191 →
+   19.64e12,1.244×),详见 `src/b2_build.py`、`results/b2f_notes.md`。
+3. **B3** —— 经典分解优化在 Windows 上用 numpy 就能做(见 `src/dfthc_eval.py`、
+   `src/b3_train.py`)。我们在这里的负结果(见 `results/b3qrom_findings.md`)也值得读。
+
+**迭代工作流**(很重要):
+
+```
+精确模型(先用 Python 复刻验证器的数学)→ 小实例上改 → 官方验证器打全量 →
+得到官方 score → 找下一处瓶颈 → ...
+```
+
+每一步都要过**官方验证器**(本地和线上是同一套代码)。验证通过前不要消耗提交配额。
+
+### Step 7 — 提交
+
+正常路径(网络能访问 Google 存储时):
+
+```bash
+kaggle competitions submit -c google-verifiable-quantum-circuit-compilation -f submission.zip -m "message"
+```
+
+本仓库因为本机连不上 Google Cloud Storage,走的是 **「内核代理」** 方案(见
+[`RUNNING.md`](RUNNING.md) §8):`save_kernel` 把构建源码内联进一个 Kaggle 脚本内核 →
+`create_kernel_session` 触发它 → 内核在 Kaggle 网络里构建电路、打 zip、调官方提交 API →
+本地轮询结果。`src/gen_submit_kernel.py` + `src/kaggle_kernel.py` 是入口;也支持把
+公开数据集挂载(`--dataset=owner/dataset`)后直接打包提交。
+
+**配额**:每天 5 次、打分 ~45 分钟。先本地官方验证器 PASS 再提交。
+
+### Step 8 — 迭代、记录、别踩坑
+
+- **负结果也要记**:我们每次失败(参数消融、QROM 证伪、E_gap 下界)都写进 `results/`,
+  省掉重复踩坑。
+- **目标校准**:把公开参考解用官方验证器在本地重打分,知道天花板在哪
+  (`results/frontier_2026_12.md`)。
+- **常见坑**:
+
+| 现象 | 原因 / 处理 |
+| :--- | :--- |
+| `undefined symbol: PyObject_ClearManagedDict` | 用了 Python 3.12 → 换 3.13 环境 |
+| 上传卡死 / 403 / connection reset | 本机到 Google 存储不通 → 用「内核代理」(`RUNNING.md` §8) |
+| `create_kernel_session` 409 | 已有内核会话在跑 → `src/kaggle_kernel_rerun.py` 先取消再建 |
+| `CreateSubmission` 400 | 当天 5 次配额用完(UTC 00:00 重置),或 zip 结构不对 |
+| B2 验证占内存 | 102,400 shots 需要 5–9 GB;先用 `--num-shots 4096` 冒烟 |
+| DQI 构建/验证很慢 | 它是 83M ops / 729 MB 的电路,正常 |
+
+---
+
+## 3. 本仓库的目录与文件
+
+```
+google-verifiable-quantum-circuit-compilation/
+├── README.md                  # 本文件(比赛介绍 + 从零起步)
+├── RUNNING.md                 # 运行指南:环境、命令、提交、FAQ
+├── src/                       # 全部实现
+│   ├── b1v3_model.py / b1v3_build.py   # B1 signed-digit 电路(91Q/1584T, 12.0×)
+│   ├── b2_model.py / b2_build.py       # B2 BM 译码器(3123Q/1.69M T, 1.244×)
+│   ├── b3_*.py / dfthc_*.py            # B3 训练/量化/评估/分解分析
+│   ├── gen_submit_kernel.py / kaggle_kernel*.py  # 「内核代理」提交流水线
+│   └── make_article_figures.py / render_article_html.py  # 文档配图/渲染
+├── scripts/                   # WSL 环境、构建、验证、训练脚本(含 86 个 wsl_*/b2f_* 探针)
+├── kernels/                   # 提交内核配置(readme 见各 config json)
+├── results/                   # 分数 JSON、分析笔记(负结果)、验证输出
+├── docs/                      # 论文、技术报告、配图
+└── data/                      # 比赛数据(未入库,需自行下载;见 Step 2)
+```
+
+**主要文件速查**:[`RUNNING.md`](RUNNING.md)(怎么跑)、`results/b2f_notes.md`(B2 实现笔记)、
+`results/b2_bm_reverse_notes.md`(BM 反向轮规则)、`results/b3qrom_findings.md`(B3 负结果)、
+`results/b1_v3_report.md`(B1 报告)、`results/frontier_2026_12.md`(前沿调研)、
+`docs/wechat_article.md` + `docs/wechat_article.html`(技术报告全文,10 章)。
+
+---
+
+## 4. 进展与排行榜
+
+**成绩轨迹**(官方 publicScore):
+
+| 提交 | 内容 | publicScore |
+| :--- | :--- | :--- |
+| 57687443 / 57688263 | 基线验证(官方 sample) | 1.00000 |
+| 57688746 | B1 v2(1.28×) | 1.08475 |
+| 57695061 | **B1 v3 符号数字(12.0×)** | 2.28970 |
+| 60149433 | B1 v3 + B2 v2(1.188×) | 2.42971 |
+| 60150433 | B1 v3 + **B2 v3(1.244×)** | 2.46292 |
+| 60152170 | B1 v3 + B2 v3 + 公开 B3 C59(8.61×) | 5.04841 |
+| 60153202 | 公开 21.0 组合包(mrmeows) | 20.50608 |
+| 60156074 | 公开前沿 31.67947 组合包(cosmorin) | 31.67947 |
+| 60156074 → 60218497 | 公开 bundle 33.64372 | 33.64372 |
+| **60219882** | **公开 bundle 33.65717(areebbb)** | **33.65717** |
+
+**自研成果(独立实现,官方验证器 PASS)**:
+
+- **B1 invsqrt — 12.0×**:signed-digit 架构,91 qubits / 1,584 Toffoli / 45 rotations;
+  official score 173,002.75;200,540,928 shots 全过,worst error/tolerance 0.9628。
+- **B2 DQI — 1.244×**:自研可逆 Berlekamp–Massey RS 译码器(EEA + Chien 扫描),
+  3,123 qubits、1,690,143 Toffoli、R=1.19126、102,400 shots 0 误差;
+  score 19,636,955,154,112.375(基线 24.44e12 的 0.803×)。
+- **B3 自研未成**:QROM 捷径证伪、E_gap 下界 763 Ha 等负结果归档;
+  B3 最终采用公开 C59 包(Apache-2.0),并如实标注出处。
+- 后期的高分组合包(**公开前沿 bundle**)为公开作品(cosmorin / areebbb / mrmeows 等,
+  Apache-2.0),**不是本团队原创** —— 见 `results/frontier_2026_12.md`。
+
+---
+
+## 5. 数据获取与环境备注
+
+本仓库只包含**代码、文档、分析记录与小体积结果**(`data/`、`submissions/`、大 `.npz`/`.kmb`
+均已 gitignore)。复现需重新获取的数据(均公开):
+
+```powershell
+kaggle competitions download -c google-verifiable-quantum-circuit-compilation -p data
+kaggle datasets download -d sohier/verifiable-circuit-compilation-starter-kit -p data/starter_kit
+kaggle datasets download -d zongaobian/quantum-circuits-signed-digits-bmpsi-and-qrom -p data/community
+kaggle datasets download -d kozykappa/quantum-ai-dataset -p data/community
+```
+
+环境:WSL2 Ubuntu-24.04 + conda-forge Python 3.13(`numpy scipy jax optax`)+ 比赛数据里的
+`kickmix.so`(Linux,Python 3.13 ABI)。脚本前缀:`src/b1_*`/`src/b1v3_*` = Benchmark I,
+`src/b2_*` = Benchmark II,`src/b3_*`/`src/dfthc_*` = Benchmark III,`src/kaggle_*` = 提交基础设施;
+WSL 相关脚本在 `scripts/`。
+
+**一句话给新人**:先跑通 `sample_submission` 的 1.0,再挑一个 benchmark 的成本大头开始做减法,
+每一步都用官方验证器量一遍 —— 剩下的就是迭代。

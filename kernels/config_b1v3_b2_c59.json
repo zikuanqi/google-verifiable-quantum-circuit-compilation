@@ -1,0 +1,7 @@
+{
+  "message": "B1 v3 12.0x + B2 v3 1.244x + B3 C59 public 8.61x (mrmeows)",
+  "sources": ["b1v3_model.py", "b1v3_build.py", "b2_build.py"],
+  "blobs": {},
+  "b1_v3": {"f2": 8, "f1": 19, "fyr": 27, "gy": 1, "drop2": [5]},
+  "benchmarks": {"invsqrt": "b1_v3", "dqi": "b2", "dfthcsos": "c59"}
+}

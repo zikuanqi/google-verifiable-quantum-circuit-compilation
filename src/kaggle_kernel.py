@@ -29,6 +29,9 @@ def main():
         req.is_private = False
         req.enable_internet = True
         req.competition_data_sources = ["google-verifiable-quantum-circuit-compilation"]
+        for _a in sys.argv[3:]:
+            if _a.startswith("--dataset="):
+                req.dataset_data_sources = _a.split("=", 1)[1].split(",")
         req.session_timeout_seconds = 3600
         req.text = open(script_path, encoding="utf-8").read()
         print("save_kernel ...", flush=True)

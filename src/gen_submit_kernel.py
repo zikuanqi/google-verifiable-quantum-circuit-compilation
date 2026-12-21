@@ -62,6 +62,50 @@ sys.path.insert(0, "/kaggle/working")
 RUN = "/kaggle/working/run"
 os.makedirs(os.path.join(RUN, "dfthcsos"), exist_ok=True)
 
+submission_dir_mode = {submission_dir_mode!r}
+if submission_dir_mode:
+    # Copy a ready-made submission directory from a mounted dataset
+    # (e.g. cosmorin/qcc-31-67947-frontier-set, Apache-2.0).
+    _sd = None
+    for _root, _dirs, _files in os.walk("/kaggle/input"):
+        if "invsqrt.kmb" in _files and os.path.basename(_root.rstrip("/")) == "submission":
+            _sd = _root
+            break
+    print("submission dir:", _sd)
+    assert _sd, "submission dir not found under /kaggle/input"
+    for _root, _dirs, _files in os.walk(_sd):
+        for _f in _files:
+            _rel = os.path.relpath(os.path.join(_root, _f), _sd)
+            _dst = os.path.join(RUN, _rel)
+            os.makedirs(os.path.dirname(_dst), exist_ok=True)
+            shutil.copy(os.path.join(_root, _f), _dst)
+    print("copied submission dir")
+
+bundle_mode = {bundle_mode!r}
+if bundle_mode:
+    # Flat bundle layout (e.g. rdaccel/qcc-33-64372-bundle-goodpjw2008):
+    # invsqrt.kmb, dqi.kmb, angle_k_*.kmb, submission.npz all in one directory.
+    # Do NOT match the competition's sample_submission (it also has invsqrt.kmb
+    # and dqi.kmb, but no angle_k_* files).
+    print("input listing:", os.listdir("/kaggle/input") if os.path.isdir("/kaggle/input") else None)
+    _bd = None
+    for _root, _dirs, _files in os.walk("/kaggle/input"):
+        if ("invsqrt.kmb" in _files and "dqi.kmb" in _files
+                and any(_f.startswith("angle_k_") for _f in _files)):
+            _bd = _root
+            break
+    print("bundle dir:", _bd)
+    assert _bd, "flat bundle dir not found under /kaggle/input"
+    for _f in os.listdir(_bd):
+        _p = os.path.join(_bd, _f)
+        if not os.path.isfile(_p):
+            continue
+        if _f in ("invsqrt.kmb", "dqi.kmb"):
+            shutil.copy(_p, os.path.join(RUN, _f))
+        elif _f.startswith("angle_k_") or _f == "submission.npz":
+            shutil.copy(_p, os.path.join(RUN, "dfthcsos", _f))
+    print("copied flat bundle")
+
 invsqrt_mode = {invsqrt_mode!r}
 if invsqrt_mode == "b1_v2":
     import b1_v2_build
@@ -83,6 +127,18 @@ elif invsqrt_mode == "b1_v3":
     circuit.to_file(os.path.join(RUN, "invsqrt.kmb"), format="kmb")
     st = circuit.operation_statistics()
     print(f"invsqrt: {{st.num_toffoli_like}} Toffolis, {{circuit.num_qubits}} qubits")
+elif invsqrt_mode == "dataset":
+    _src = None
+    for _root, _dirs, _files in os.walk("/kaggle/input"):
+        if "invsqrt.kmb" in _files and _root.replace(chr(92), "/").endswith("circuits"):
+            _src = os.path.join(_root, "invsqrt.kmb")
+            break
+    print("invsqrt dataset:", _src)
+    assert _src, "invsqrt.kmb not found in dataset"
+    shutil.copy(_src, os.path.join(RUN, "invsqrt.kmb"))
+    print("invsqrt: dataset")
+elif invsqrt_mode == "submission_dir":
+    print("invsqrt: from submission dir")
 else:
     shutil.copy(os.path.join(sample, "invsqrt.kmb"), os.path.join(RUN, "invsqrt.kmb"))
     print("invsqrt: sample")
@@ -95,6 +151,18 @@ if dqi_mode == "b2":
     circuit.to_file(os.path.join(RUN, "dqi.kmb"), format="kmb")
     st = circuit.operation_statistics()
     print(f"dqi: {{st.num_toffoli_like}} Toffolis, {{circuit.num_qubits}} qubits")
+elif dqi_mode == "dataset":
+    _src = None
+    for _root, _dirs, _files in os.walk("/kaggle/input"):
+        if "dqi.kmb" in _files and _root.replace(chr(92), "/").endswith("circuits"):
+            _src = os.path.join(_root, "dqi.kmb")
+            break
+    print("dqi dataset:", _src)
+    assert _src, "dqi.kmb not found in dataset"
+    shutil.copy(_src, os.path.join(RUN, "dqi.kmb"))
+    print("dqi: dataset")
+elif dqi_mode == "submission_dir":
+    print("dqi: from submission dir")
 else:
     shutil.copy(os.path.join(sample, "dqi.kmb"), os.path.join(RUN, "dqi.kmb"))
     print("dqi: sample")
@@ -108,6 +176,43 @@ if dfthcsos_mode == "blob":
              **{{k: fact[k] for k in ("U", "W", "H2_I", "H1_I", "Hsym_lower", "tree_edges")}})
     b3_angle_build.build_family(fact, os.path.join(RUN, "dfthcsos"))
     print("dfthcsos: built from blob")
+elif dfthcsos_mode == "c59":
+    # Public B3 package from the mounted dataset mrmeows/qcc-1375-open-circuits
+    # (Apache-2.0): sources/dfthcsos_8p6121_C59_submission/dfthcsos/* (19 angle
+    # circuits + submission.npz). Verified locally: lambda_eff 47.635, T 19,337,
+    # Q 423 -> 8.61x baseline.
+    import zipfile as _zf
+    print("input listing:", os.listdir("/kaggle/input") if os.path.isdir("/kaggle/input") else None)
+    src_dir = None
+    zpath = None
+    for _root, _dirs, _files in os.walk("/kaggle/input"):
+        if _root.replace(chr(92), "/").endswith("dfthcsos_8p6121_C59_submission/dfthcsos"):
+            src_dir = _root
+            break
+        for _f in _files:
+            if _f == "qcc-1375-open-circuits.zip":
+                zpath = os.path.join(_root, _f)
+    print("c59 src_dir:", src_dir, "zip:", zpath)
+    n_done = 0
+    if src_dir:
+        for _f in os.listdir(src_dir):
+            _sp = os.path.join(src_dir, _f)
+            if os.path.isfile(_sp):
+                shutil.copy(_sp, os.path.join(RUN, "dfthcsos", _f))
+                n_done += 1
+    elif zpath:
+        prefix = "sources/dfthcsos_8p6121_C59_submission/dfthcsos/"
+        _z = _zf.ZipFile(zpath)
+        for _n in _z.namelist():
+            if _n.startswith(prefix) and not _n.endswith("/"):
+                _out = os.path.join(RUN, "dfthcsos", os.path.basename(_n))
+                with open(_out, "wb") as _fh:
+                    _fh.write(_z.read(_n))
+                n_done += 1
+    assert n_done > 0, "c59 files not found under /kaggle/input"
+    print("dfthcsos: c59 from dataset, files:", n_done)
+elif dfthcsos_mode == "submission_dir":
+    print("dfthcsos: from submission dir")
 else:
     for f in os.listdir(os.path.join(sample, "dfthcsos")):
         shutil.copy(os.path.join(sample, "dfthcsos", f),
@@ -153,6 +258,8 @@ def main():
         invsqrt_mode=bench.get("invsqrt", "sample"),
         dqi_mode=bench.get("dqi", "sample"),
         dfthcsos_mode=bench.get("dfthcsos", "sample"),
+        submission_dir_mode=cfg.get("submission_dir", False),
+        bundle_mode=cfg.get("bundle", False),
         f2=cfg.get("b1_v3", {}).get("f2", 8),
         f1=cfg.get("b1_v3", {}).get("f1", 19),
         fyr=cfg.get("b1_v3", {}).get("fyr", 27),

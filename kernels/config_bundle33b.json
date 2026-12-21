@@ -1,0 +1,7 @@
+{
+  "message": "Public bundle 33.65717 (rdaccel qcc-33-65717-bundle-areebbb, Apache-2.0)",
+  "sources": [],
+  "blobs": {},
+  "bundle": true,
+  "benchmarks": {"invsqrt": "submission_dir", "dqi": "submission_dir", "dfthcsos": "submission_dir"}
+}

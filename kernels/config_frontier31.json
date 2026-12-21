@@ -1,0 +1,7 @@
+{
+  "message": "Public frontier portfolio 31.67947 (cosmorin qcc-31-67947-frontier-set, Apache-2.0)",
+  "sources": [],
+  "blobs": {},
+  "submission_dir": true,
+  "benchmarks": {"invsqrt": "submission_dir", "dqi": "submission_dir", "dfthcsos": "submission_dir"}
+}
