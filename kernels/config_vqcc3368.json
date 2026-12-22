@@ -1,0 +1,7 @@
+{
+  "message": "VQCC frontier components 2026-12-21 (prvsiyan/vqcc-frontier-components): cheapest verified per task, local GM 33.68099",
+  "sources": [],
+  "blobs": {},
+  "vqcc": true,
+  "benchmarks": {"invsqrt": "submission_dir", "dqi": "submission_dir", "dfthcsos": "submission_dir"}
+}

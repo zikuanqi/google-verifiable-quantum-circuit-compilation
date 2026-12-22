@@ -4,7 +4,7 @@
 规则页: https://www.kaggle.com/competitions/google-verifiable-quantum-circuit-compilation/rules
 论文: [arXiv:2610.23832](https://arxiv.org/abs/2610.23832) — *Leveraging verifiable structure in quantum circuits to find more efficient compilations with agentic AI*(本地 `docs/verifiable_circuit_compilation_arxiv.pdf`,全文 `docs/paper_fulltext.txt`)
 
-**本仓库成绩**:leaderboard publicScore **33.65717**(2026-12-21 提交 60219882)。从基线 1.0 迭代到 33.66 —— 完整记录见 [进展](#进展与排行榜)。
+**本仓库成绩**:leaderboard publicScore **33.68119**(2026-12-22 提交 60273203,prvsiyan/vqcc-frontier-components)。从基线 1.0 迭代到 33.68 —— 完整记录见 [进展](#进展与排行榜)。
 
 > 快速开始:第一次接触这个比赛,请直接看[「从零起步」](#如何从零开始起步路线图)一节;
 > 想跑代码请先看 [`RUNNING.md`](RUNNING.md)(环境、数据、三个 benchmark 的运行命令、提交流程、FAQ)。
@@ -262,7 +262,8 @@ google-verifiable-quantum-circuit-compilation/
 | 60153202 | 公开 21.0 组合包(mrmeows) | 20.50608 |
 | 60156074 | 公开前沿 31.67947 组合包(cosmorin) | 31.67947 |
 | 60156074 → 60218497 | 公开 bundle 33.64372 | 33.64372 |
-| **60219882** | **公开 bundle 33.65717(areebbb)** | **33.65717** |
+| **60219882** | 公开 bundle 33.65717(areebbb) | 33.65717 |
+| **60273203** | **VQCC frontier components 2026-12-21(prvsiyan 数据集:每任务最省已验证件)** | **33.68119** |
 
 **自研成果(独立实现,官方验证器 PASS)**:
 

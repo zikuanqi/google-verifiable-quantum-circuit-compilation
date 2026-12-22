@@ -106,6 +106,54 @@ if bundle_mode:
             shutil.copy(_p, os.path.join(RUN, "dfthcsos", _f))
     print("copied flat bundle")
 
+vqcc_mode = {vqcc_mode!r}
+if vqcc_mode:
+    # prvsiyan/vqcc-frontier-components (2026-12-21): cheapest verified component
+    # per task, in folders named invsqrt_*, dqi_*, chem_* (files zipped or not).
+    import zipfile as _zf
+    _got = []
+    for _root, _dirs, _files in os.walk("/kaggle/input"):
+        _lowd = _root.replace(chr(92), "/").lower()
+        for _f in _files:
+            _p = os.path.join(_root, _f)
+            _low = _f.lower()
+            if "invsqrt_" in _lowd and (_low.endswith(".zip") or _low.endswith("invsqrt.kmb")):
+                if _low.endswith(".zip"):
+                    _z = _zf.ZipFile(_p)
+                    for _n in _z.namelist():
+                        if os.path.basename(_n).lower() == "invsqrt.kmb":
+                            with open(os.path.join(RUN, "invsqrt.kmb"), "wb") as _fh:
+                                _fh.write(_z.read(_n))
+                            _got.append("invsqrt.zip")
+                else:
+                    shutil.copy(_p, os.path.join(RUN, "invsqrt.kmb"))
+                    _got.append("invsqrt.file")
+            if "dqi_" in _lowd and (_low.endswith(".zip") or _low.endswith("dqi.kmb")):
+                if _low.endswith(".zip"):
+                    _z = _zf.ZipFile(_p)
+                    for _n in _z.namelist():
+                        if os.path.basename(_n).lower() == "dqi.kmb":
+                            with open(os.path.join(RUN, "dqi.kmb"), "wb") as _fh:
+                                _fh.write(_z.read(_n))
+                            _got.append("dqi.zip")
+                else:
+                    shutil.copy(_p, os.path.join(RUN, "dqi.kmb"))
+                    _got.append("dqi.file")
+            if "chem_" in _lowd and (_low.endswith(".zip") or _low.endswith(".kmb") or _low.endswith(".npz")):
+                if _low.endswith(".zip"):
+                    _z = _zf.ZipFile(_p)
+                    for _n in _z.namelist():
+                        _b = os.path.basename(_n).lower()
+                        if _b.startswith("angle_k_") or _b == "submission.npz":
+                            with open(os.path.join(RUN, "dfthcsos", _b), "wb") as _fh:
+                                _fh.write(_z.read(_n))
+                            _got.append("chem.zip")
+                elif _low.startswith("angle_k_") or _low == "submission.npz":
+                    shutil.copy(_p, os.path.join(RUN, "dfthcsos", _low))
+                    _got.append("chem.file")
+    print("vqcc got:", len(_got), sorted(set(_got)))
+    assert "invsqrt" in " ".join(_got) and "dqi" in " ".join(_got) and "chem" in " ".join(_got), "vqcc components missing"
+
 invsqrt_mode = {invsqrt_mode!r}
 if invsqrt_mode == "b1_v2":
     import b1_v2_build
@@ -260,6 +308,7 @@ def main():
         dfthcsos_mode=bench.get("dfthcsos", "sample"),
         submission_dir_mode=cfg.get("submission_dir", False),
         bundle_mode=cfg.get("bundle", False),
+        vqcc_mode=cfg.get("vqcc", False),
         f2=cfg.get("b1_v3", {}).get("f2", 8),
         f1=cfg.get("b1_v3", {}).get("f1", 19),
         fyr=cfg.get("b1_v3", {}).get("fyr", 27),
