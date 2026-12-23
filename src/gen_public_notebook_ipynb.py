@@ -44,9 +44,10 @@ on it (200,540,928 shots) to produce the official score.
 | Rotations | 45 |
 | Worst error / tolerance | 0.9628 |
 
-The circuit is self-contained: the coefficient tables are fitted at run time
-(about 45 s). Full repository (B2 Reed–Solomon BM decoder 1.244×, B3 studies,
-submission pipeline, write-ups):
+The two source modules live in the attached public Kaggle dataset
+**zikuanqi/qcc-b1v3-signed-digit-source** (`b1v3_model.py`, `b1v3_build.py`).
+The coefficient tables are fitted at run time (about 45 s). Full repository
+(B2 Reed–Solomon BM decoder 1.244×, B3 studies, submission pipeline, write-ups):
 https://github.com/zikuanqi/google-verifiable-quantum-circuit-compilation
 """
 
@@ -70,13 +71,19 @@ https://github.com/zikuanqi/google-verifiable-quantum-circuit-compilation
    (64 per x, x ∈ [1, 3,133,452]) against the tolerance 2⁻²⁴/√x.
 """
 
-    setup = """import base64, os, sys, time, subprocess
+    setup = """import os, sys, time, subprocess
 
-SOURCES = %r
-for _name, _b64 in SOURCES.items():
-    with open(_name, "w") as _f:
-        _f.write(base64.b64decode(_b64).decode("utf-8"))
-
+# The B1 v3 sources are in the attached public Kaggle dataset
+#   zikuanqi/qcc-b1v3-signed-digit-source  ->  b1v3_model.py, b1v3_build.py
+src_dir = None
+for root, dirs, files in os.walk("/kaggle/input"):
+    if "b1v3_model.py" in files and "b1v3_build.py" in files:
+        src_dir = root
+        break
+print("source dir:", src_dir, flush=True)
+assert src_dir, "b1v3 source dataset not attached"
+if src_dir not in sys.path:
+    sys.path.insert(0, src_dir)
 if os.getcwd() not in sys.path:
     sys.path.insert(0, os.getcwd())
 
@@ -88,8 +95,8 @@ for root, dirs, files in os.walk("/kaggle/input/competitions"):
 print("competition data at:", comp, flush=True)
 assert comp, "competition data not found"
 sys.path.insert(0, os.path.join(comp, "kickmix"))
-print("sources written; kickmix path added")
-""" % (srcs,)
+print("source path and kickmix path added")
+"""
 
     build = """import b1v3_model as v3m
 import b1v3_build
