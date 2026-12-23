@@ -5,7 +5,7 @@ import shutil
 from kaggle.api.kaggle_api_extended import KaggleApi
 
 COMP = "google-verifiable-quantum-circuit-compilation"
-MESSAGE = "qcc 33.7916 notebook output (goodpjw2008/qcc-past-the-one-norm-kink-lb-33-7916, via kernel data source)"
+MESSAGE = "qcc 33.91788 notebook output (lijiancheng123/33-91788-lb-one-toffoli-two-jobs-in-36-qubits, via kernel data source)"
 
 found = None
 for root, dirs, files in os.walk("/kaggle/input"):
