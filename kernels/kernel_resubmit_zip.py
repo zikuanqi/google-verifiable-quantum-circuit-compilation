@@ -5,7 +5,7 @@ import shutil
 from kaggle.api.kaggle_api_extended import KaggleApi
 
 COMP = "google-verifiable-quantum-circuit-compilation"
-MESSAGE = "qcc 33.94354 notebook output (areebbb/qai-hidden-costs-of-quantum-circuits-33-94354, via kernel data source)"
+MESSAGE = "qcc 33.95 notebook output (alexchilton/33-95-lb-which-circuits-survive-private-salt, via kernel data source)"
 
 found = None
 for root, dirs, files in os.walk("/kaggle/input"):
@@ -23,4 +23,5 @@ api = KaggleApi()
 api.authenticate()
 api.competition_submit("/kaggle/working/submission.zip", MESSAGE, COMP)
 print("SUBMITTED OK")
+
 
