@@ -4,7 +4,7 @@
 规则页: https://www.kaggle.com/competitions/google-verifiable-quantum-circuit-compilation/rules
 论文: [arXiv:2610.23832](https://arxiv.org/abs/2610.23832) — *Leveraging verifiable structure in quantum circuits to find more efficient compilations with agentic AI*(本地 `docs/verifiable_circuit_compilation_arxiv.pdf`,全文 `docs/paper_fulltext.txt`)
 
-**本仓库成绩**:leaderboard publicScore **33.95328**(2026-12-26 提交 60465595,gatewood 的 33.95328 notebook 输出)。从基线 1.0 迭代到 33.95 —— 完整记录见 [进展](#进展与排行榜)。
+**本仓库成绩**:leaderboard publicScore **33.96825**(2026-12-27 提交 60526127,areebbb 的 33.96825 notebook 输出)。从基线 1.0 迭代到 33.97 —— 完整记录见 [进展](#进展与排行榜)。
 
 > 快速开始:第一次接触这个比赛,请直接看[「从零起步」](#如何从零开始起步路线图)一节;
 > 想跑代码请先看 [`RUNNING.md`](RUNNING.md)(环境、数据、三个 benchmark 的运行命令、提交流程、FAQ)。
@@ -269,6 +269,7 @@ google-verifiable-quantum-circuit-compilation/
 | **60358824** | **公开 notebook 输出 33.94354(areebbb/qai-hidden-costs-of-quantum-circuits-33-94354;经 kernel data source 挂载转交)** | **33.94354** |
 | **60415582** | **公开 notebook 输出 33.94667(alexchilton/33-95-lb-which-circuits-survive-private-salt;实测 33.94667)** | **33.94667** |
 | **60465595** | **公开 notebook 输出 33.95328(gatewood/how-to-hit-33-95328-quantum-exact-lab;经 kernel data source 挂载转交)** | **33.95328** |
+| **60526127** | **公开 notebook 输出 33.96825(areebbb/qai-hidden-costs-of-quantum-circuits-33-96825;经 kernel data source 挂载转交)** | **33.96825** |
 
 **自研成果(独立实现,官方验证器 PASS)**:
 

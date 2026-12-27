@@ -5,16 +5,21 @@ import shutil
 from kaggle.api.kaggle_api_extended import KaggleApi
 
 COMP = "google-verifiable-quantum-circuit-compilation"
-MESSAGE = "qcc 33.95328 notebook output (gatewood/how-to-hit-33-95328-quantum-exact-lab, via kernel data source)"
+MESSAGE = "qcc 33.96825 notebook output (areebbb/qai-hidden-costs-of-quantum-circuits-33-96825, via kernel data source)"
+TARGET = "33-96825"
+
+print("input listing:", os.listdir("/kaggle/input") if os.path.isdir("/kaggle/input") else None, flush=True)
 
 found = None
 for root, dirs, files in os.walk("/kaggle/input"):
-    for f in files:
-        if f == "submission.zip":
-            found = os.path.join(root, f)
-            break
-    if found:
+    if "submission.zip" in files and TARGET in root:
+        found = os.path.join(root, "submission.zip")
         break
+if found is None:
+    for root, dirs, files in os.walk("/kaggle/input"):
+        if "submission.zip" in files:
+            found = os.path.join(root, "submission.zip")
+            break
 print("found submission.zip:", found, flush=True)
 assert found, "no submission.zip under /kaggle/input"
 
@@ -23,6 +28,3 @@ api = KaggleApi()
 api.authenticate()
 api.competition_submit("/kaggle/working/submission.zip", MESSAGE, COMP)
 print("SUBMITTED OK")
-
-
-
