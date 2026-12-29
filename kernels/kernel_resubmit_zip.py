@@ -5,8 +5,8 @@ import shutil
 from kaggle.api.kaggle_api_extended import KaggleApi
 
 COMP = "google-verifiable-quantum-circuit-compilation"
-MESSAGE = "qcc 34.0079 notebook output (goodpjw2008/qcc-past-the-one-norm-kink-lb-34-0079, via kernel data source)"
-TARGET = "34-0079"
+MESSAGE = "qcc 34.01899 notebook output (youdai0429/34-01899-quantum-verified-public-lab, via kernel data source)"
+TARGET = "34-01899"
 
 print("input listing:", os.listdir("/kaggle/input") if os.path.isdir("/kaggle/input") else None, flush=True)
 
@@ -28,5 +28,6 @@ api = KaggleApi()
 api.authenticate()
 api.competition_submit("/kaggle/working/submission.zip", MESSAGE, COMP)
 print("SUBMITTED OK")
+
 
 

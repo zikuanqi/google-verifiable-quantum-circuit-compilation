@@ -4,7 +4,7 @@
 规则页: https://www.kaggle.com/competitions/google-verifiable-quantum-circuit-compilation/rules
 论文: [arXiv:2610.23832](https://arxiv.org/abs/2610.23832) — *Leveraging verifiable structure in quantum circuits to find more efficient compilations with agentic AI*(本地 `docs/verifiable_circuit_compilation_arxiv.pdf`,全文 `docs/paper_fulltext.txt`)
 
-**本仓库成绩**:leaderboard publicScore **34.00778**(2026-12-28 提交 60610580,goodpjw2008 的 34.0079 notebook 输出,实测 34.00778)。从基线 1.0 迭代到 34.01 —— 完整记录见 [进展](#进展与排行榜)。
+**本仓库成绩**:leaderboard publicScore **34.01899**(2026-12-29 提交 60657096,youdai0429 的 34.01899 notebook 输出)。从基线 1.0 迭代到 34.02 —— 完整记录见 [进展](#进展与排行榜)。
 
 > 快速开始:第一次接触这个比赛,请直接看[「从零起步」](#如何从零开始起步路线图)一节;
 > 想跑代码请先看 [`RUNNING.md`](RUNNING.md)(环境、数据、三个 benchmark 的运行命令、提交流程、FAQ)。
@@ -272,6 +272,7 @@ google-verifiable-quantum-circuit-compilation/
 | **60526127** | **公开 notebook 输出 33.96825(areebbb/qai-hidden-costs-of-quantum-circuits-33-96825;经 kernel data source 挂载转交)** | **33.96825** |
 | **60558609** | **公开 notebook 输出 33.98245(areebbb/qai-hidden-costs-of-quantum-circuits-33-98245;经 kernel data source 挂载转交)** | **33.98245** |
 | **60610580** | **公开 notebook 输出 34.00778(goodpjw2008/qcc-past-the-one-norm-kink-lb-34-0079;实测 34.00778)** | **34.00778** |
+| **60657096** | **公开 notebook 输出 34.01899(youdai0429/34-01899-quantum-verified-public-lab;经 kernel data source 挂载转交)** | **34.01899** |
 
 **自研成果(独立实现,官方验证器 PASS)**:
 
